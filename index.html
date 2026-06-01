@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HDFC Life — Architecture & Data Flow</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+:root {
+  --bg: #07090f;
+  --surface: #0d1117;
+  --surface2: #111827;
+  --border: #1e2d3d;
+  --accent: #2563eb;
+  --accent2: #7c3aed;
+  --green: #059669;
+  --orange: #d97706;
+  --red: #dc2626;
+  --teal: #0891b2;
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --label: #94a3b8;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+/* ── HEADER ── */
+.page-header {
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0c1a2e 100%);
+  border-bottom: 1px solid #1e3a5f;
+  padding: 28px 40px 24px;
+  display: flex; align-items: flex-start; gap: 20px;
+}
+.hlogo {
+  width: 52px; height: 52px; border-radius: 10px;
+  background: linear-gradient(135deg, #1d4ed8, #7c3aed);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 900; color: #fff; flex-shrink: 0;
+}
+.htitle h1 { font-size: 22px; font-weight: 700; color: #f1f5f9; }
+.htitle p  { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+.hbadges   { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.hbadge {
+  font-size: 10px; font-weight: 600; padding: 2px 10px;
+  border-radius: 20px; border: 1px solid;
+}
+.b-blue   { color: #93c5fd; border-color: #1d4ed8; background: rgba(29,78,216,.15); }
+.b-purple { color: #c4b5fd; border-color: #7c3aed; background: rgba(124,58,237,.15); }
+.b-green  { color: #6ee7b7; border-color: #059669; background: rgba(5,150,105,.15); }
+.b-orange { color: #fcd34d; border-color: #d97706; background: rgba(217,119,6,.15); }
+.b-teal   { color: #67e8f9; border-color: #0891b2; background: rgba(8,145,178,.15); }
+
+/* ── SECTION LABELS ── */
+.section {
+  padding: 32px 40px;
+  border-bottom: 1px solid var(--border);
+}
+.section:last-child { border-bottom: none; }
+.sec-label {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--muted);
+  margin-bottom: 6px;
+}
+.sec-label span { width: 24px; height: 2px; background: var(--accent); display: inline-block; }
+.sec-title {
+  font-size: 20px; font-weight: 700; color: #f1f5f9;
+  margin-bottom: 6px;
+}
+.sec-desc { font-size: 13px; color: var(--label); margin-bottom: 24px; }
+
+/* ── DIAGRAM WRAPPER ── */
+.diagram-wrap {
+  background: #fff;
+  border-radius: 12px;
+  padding: 28px 20px;
+  overflow-x: auto;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 8px 32px rgba(0,0,0,.5);
+}
+.diagram-wrap + .diagram-wrap { margin-top: 24px; }
+
+/* ── LEGEND ── */
+.legend {
+  display: flex; flex-wrap: wrap; gap: 16px;
+  margin-top: 18px; padding: 14px 18px;
+  background: var(--surface2); border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.leg-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--label); }
+.leg-dot  { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+/* ── AGENT CARDS ── */
+.agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 20px; margin-top: 24px;
+}
+.agent-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px; overflow: hidden;
+}
+.agent-card-header {
+  padding: 14px 18px;
+  display: flex; align-items: center; gap: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.agent-icon {
+  width: 36px; height: 36px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.agent-card-header h3 { font-size: 14px; font-weight: 700; color: #f1f5f9; }
+.agent-card-header p  { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.agent-card-body { padding: 16px 18px; }
+.flow-step {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.04);
+}
+.flow-step:last-child { border-bottom: none; }
+.step-num {
+  width: 22px; height: 22px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700; flex-shrink: 0;
+  margin-top: 1px;
+}
+.step-content h4 { font-size: 12px; font-weight: 600; color: #e2e8f0; }
+.step-content p  { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.step-content .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.tag {
+  font-size: 10px; padding: 1px 7px; border-radius: 4px;
+  font-weight: 600; border: 1px solid;
+}
+
+/* ── AWS GRID ── */
+.aws-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px; margin-top: 20px;
+}
+.aws-card {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 16px;
+}
+.aws-card .aws-icon { font-size: 22px; margin-bottom: 8px; }
+.aws-card h4 { font-size: 12px; font-weight: 700; color: #f1f5f9; margin-bottom: 4px; }
+.aws-card ul { list-style: none; }
+.aws-card ul li { font-size: 11px; color: var(--muted); padding: 2px 0; }
+.aws-card ul li::before { content: "· "; color: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="page-header">
+  <div class="hlogo">H</div>
+  <div class="htitle">
+    <h1>HDFC Life AI Chatbot — Architecture &amp; Data Flow</h1>
+    <p>Single-page reference · Multi-Agent Orchestration · AWS Bedrock · Strands SDK · FastAPI · DynamoDB</p>
+    <div class="hbadges">
+      <span class="hbadge b-blue">Claude Sonnet 4.5</span>
+      <span class="hbadge b-purple">Strands SDK</span>
+      <span class="hbadge b-green">FastAPI + SSE</span>
+      <span class="hbadge b-orange">DynamoDB</span>
+      <span class="hbadge b-teal">S3 · Rekognition · Textract</span>
+      <span class="hbadge b-blue">OpenSearch · Bedrock KB</span>
+      <span class="hbadge b-purple">JWT + OTP Auth</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 1 — TOP-LEVEL ARCHITECTURE
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 1</div>
+  <div class="sec-title">Top-Level System Architecture</div>
+  <div class="sec-desc">How all layers connect — from the browser to AWS services</div>
+
+  <div class="diagram-wrap">
+    <div class="mermaid">
+graph LR
+    subgraph BROWSER["🌐 Browser / Frontend"]
+        UI["React / HTML UI\nSSE Consumer"]
+    end
+
+    subgraph FASTAPI["⚡ FastAPI  (api.py + main.py)"]
+        direction TB
+        MW["CORS · GZip Middleware"]
+        JWT_MW["JWT Bearer Auth\nOAuth2 Password Flow"]
+        EP_CHAT["POST /api/chat\nStreaming SSE"]
+        EP_UPLOAD["POST /api/chat/upload\nDocument Upload"]
+        EP_AUTH["POST /api/auth_token\nPOST /api/refresh"]
+        EP_HIST["GET /api/session/{id}/history\nDELETE /api/session/{id}"]
+        EP_WELCOME["POST /api/welcome\nGET /api/health"]
+    end
+
+    subgraph ORCH["🧠 Orchestrator  (orchestrator.py)"]
+        direction TB
+        ORCH_LLM["Claude Sonnet 4.5\nMAIN_SYSTEM_PROMPT\nRouting + Intent Detection"]
+        SESS_MAP["_orchestrator_instances\nsession_id → HDFCLifeOrchestrator"]
+        UNIV_AUTH["universal_auth_manager\nShared auth state across agents"]
+        STREAM_Q["asyncio.Queue(1000)\nStreaming token bus"]
+        DYNAMO_MGR["DynamoDBConversationManager\nHistory load + save"]
+    end
+
+    subgraph AGENTS["🤖 Specialist Agents  (Agent-as-Tools)"]
+        direction TB
+        PA["📋 Policy Agent\nhdfc_policy_assistant"]
+        FA["💹 FSPR Agent\nhdfc_fspr_assistant"]
+        KA["🪪 KYC Agent\nhdfc_kyc_assistant"]
+        DA["🏥 Death Claim Agent\nhdfc_death_claim_assistant"]
+        CE["👋 detect_chat_ending"]
+    end
+
+    subgraph AWS["☁️ AWS  (ap-south-1)"]
+        direction TB
+        BEDROCK["Bedrock\nClaude Sonnet 4.5"]
+        KB["Knowledge Base\n2OQGHHJD4L"]
+        OS["OpenSearch\nhdfc-life-policies"]
+        DDB["DynamoDB\nConversation Store"]
+        S3A["S3: hdfc-kyc"]
+        S3B["S3: hdfc-deathclaim"]
+        TX["Textract OCR"]
+        RK["Rekognition\nFace Match"]
+        PG["PostgreSQL\nClaim Sessions"]
+    end
+
+    UI -->|"HTTPS + Bearer Token"| FASTAPI
+    FASTAPI -->|"Authenticated"| ORCH
+    ORCH -->|"@tool calls"| AGENTS
+    AGENTS -->|"token chunks"| STREAM_Q
+    STREAM_Q -->|"SSE data:{}"| UI
+    AGENTS --> AWS
+    ORCH --> DDB
+
+    style BROWSER fill:#1e1b4b,stroke:#4338ca,color:#e0e7ff
+    style FASTAPI fill:#0c1a2e,stroke:#1d4ed8,color:#dbeafe
+    style ORCH fill:#0a1f0a,stroke:#15803d,color:#dcfce7
+    style AGENTS fill:#1a0a2e,stroke:#7c3aed,color:#ede9fe
+    style AWS fill:#1a1000,stroke:#b45309,color:#fef3c7
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="leg-item"><div class="leg-dot" style="background:#4338ca"></div>Browser / Client</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#1d4ed8"></div>FastAPI Layer</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#15803d"></div>Orchestrator (LLM Router)</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#7c3aed"></div>Specialist Agents</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#b45309"></div>AWS Services</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 2 — END-TO-END REQUEST DATA FLOW
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 2</div>
+  <div class="sec-title">End-to-End Request Data Flow</div>
+  <div class="sec-desc">Exact sequence from user message → streamed response, including every hop</div>
+
+  <div class="diagram-wrap">
+    <div class="mermaid">
+sequenceDiagram
+    participant U   as User
+    participant FE  as Frontend
+    participant API as FastAPI
+    participant JWT as JWT Auth
+    participant DDB as DynamoDB
+    participant ORCH as Orchestrator
+    participant Q   as asyncio.Queue
+    participant AGT as Specialist Agent
+    participant BED as Bedrock LLM
+
+    U->>FE: Types message
+    FE->>API: POST /api/chat — prompt + session_id + Bearer token
+    API->>JWT: validate_token(token)
+    JWT-->>API: username extracted
+    API->>DDB: add_user_message(username, session_id, prompt)
+    API->>ORCH: get_orchestrator(session_id, username)
+    Note over ORCH: Reuse existing instance OR create new.<br/>Load DynamoDB history on first init.
+    API->>Q: set_streaming_queue(asyncio.Queue)
+    API-->>FE: 200 OK — text/event-stream opened
+
+    Note over API,BED: Background task — runs in executor thread
+    API->>ORCH: run_in_executor(orchestrator.chat, prompt)
+    ORCH->>BED: LLM call with MAIN_SYSTEM_PROMPT + history
+    BED-->>ORCH: Tool call decision (e.g. hdfc_policy_assistant)
+    ORCH->>AGT: @tool invocation
+    AGT->>BED: Agent LLM call with agent system prompt
+    BED-->>AGT: Streaming tokens
+
+    Note over AGT,Q: Token streaming loop
+    AGT->>Q: put_nowait(token_chunk) — repeated N times
+    AGT->>Q: put_nowait("DONE_EVENT:{citations}")
+    ORCH->>Q: put_nowait("DONE")
+
+    Note over API,FE: SSE pump — runs concurrently
+    loop Until DONE signal
+        API->>Q: await queue.get(timeout=0.5s)
+        Q-->>API: token_chunk
+        API-->>FE: data: {data: chunk} SSE frame
+        FE-->>U: Renders streamed text in real time
+    end
+
+    API->>DDB: store_citations(username, session_id, citations)
+    API->>DDB: add_agent_message(username, session_id, response)
+    FE-->>U: Stream complete
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 3 — ORCHESTRATOR ROUTING LOGIC
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 3</div>
+  <div class="sec-title">Orchestrator Routing Logic</div>
+  <div class="sec-desc">How Claude Sonnet 4.5 decides which agent to call for every incoming message</div>
+
+  <div class="diagram-wrap">
+    <div class="mermaid">
+flowchart TD
+    MSG(["📨 User Message Arrives"]) --> AUTH_CHK{"Session\nauthenticated?"}
+    AUTH_CHK -->|"Yes — inject phone context"| ROUTE
+    AUTH_CHK -->|"No"| ROUTE
+
+    ROUTE{"🧠 Orchestrator LLM\nIntent Classification"}
+
+    ROUTE -->|"bye / thanks / goodbye\nfarewell in any language"| CE["👋 detect_chat_ending\n→ returns JSON\n{data:…, intent:chat_ended}\n→ CHAT_ENDED: prefix → frontend"]
+
+    ROUTE -->|"Active death claim session\nOR death/deceased/nominee/\nclaim/death certificate"| DA["🏥 hdfc_death_claim_assistant"]
+
+    ROUTE -->|"KYC / update kyc /\ndocument verification /\nAadhaar / passport"| KA["🪪 hdfc_kyc_assistant"]
+
+    ROUTE -->|"funds / NAV / switch /\npremium redirection /\nfund holdings"| FA["💹 hdfc_fspr_assistant"]
+
+    ROUTE -->|"policies / insurance /\nproducts / coverage /\npremium / comparison"| PA["📋 hdfc_policy_assistant"]
+
+    ROUTE -->|"weather / sports / news\n(clearly out of scope)"| OOS["🚫 Direct rejection\nNo tool call\nPolite decline in user's language"]
+
+    ROUTE -->|"hi / hello / namaste\n(greeting only)"| GREET["💬 Direct greeting\nNo tool call\n1-2 sentences"]
+
+    ROUTE -->|"Multi-intent:\npolicies AND funds"| MULTI["🔀 Sequential tool calls\n1st mentioned → called first\n1st agent handles auth\n2nd agent reuses auth\nBoth stream to same queue"]
+
+    ROUTE -->|"ok / yes / sure / alright\n(simple acknowledgment)"| ACK{"Check last\nbot message\ncontext"}
+    ACK -->|"Bot asked about funds/switch"| FA
+    ACK -->|"Bot asked about KYC"| KA
+    ACK -->|"Bot asked about policies"| PA
+    ACK -->|"Bot asked about death claim"| DA
+
+    DA --> STREAM(["📡 Stream tokens → Queue → SSE → Frontend"])
+    KA --> STREAM
+    FA --> STREAM
+    PA --> STREAM
+    MULTI --> STREAM
+
+    style MSG fill:#1e1b4b,color:#e0e7ff,stroke:#4338ca
+    style ROUTE fill:#0a1f0a,color:#dcfce7,stroke:#15803d
+    style CE fill:#4a1942,color:#fce7f3,stroke:#9d174d
+    style DA fill:#450a0a,color:#fee2e2,stroke:#991b1b
+    style KA fill:#431407,color:#ffedd5,stroke:#c2410c
+    style FA fill:#0c1a2e,color:#dbeafe,stroke:#1d4ed8
+    style PA fill:#042f2e,color:#ccfbf1,stroke:#0f766e
+    style OOS fill:#1c1917,color:#d6d3d1,stroke:#57534e
+    style GREET fill:#1c1917,color:#d6d3d1,stroke:#57534e
+    style MULTI fill:#1a0a2e,color:#ede9fe,stroke:#7c3aed
+    style STREAM fill:#1a1000,color:#fef3c7,stroke:#b45309
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="leg-item"><div class="leg-dot" style="background:#9d174d"></div>Chat Ending</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#991b1b"></div>Death Claim</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#c2410c"></div>KYC</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#1d4ed8"></div>FSPR (Funds)</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#0f766e"></div>Policy</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#7c3aed"></div>Multi-intent</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#57534e"></div>Direct response (no tool)</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 4 — POLICY AGENT DATA FLOW
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 4</div>
+  <div class="sec-title">Policy Agent — Internal Data Flow</div>
+  <div class="sec-desc">What happens inside hdfc_policy_assistant from call to response</div>
+
+  <div class="diagram-wrap">
+    <div class="mermaid">
+flowchart TD
+    PA_CALL["hdfc_policy_assistant(query)\n@tool called by orchestrator"] --> PA_LOCK["Acquire session lock\nthreading.Lock(30s)"]
+    PA_LOCK --> PA_INST["get_policy_agent(session_id)\nGet/Create HDFCLifeChatbot instance"]
+    PA_INST --> PA_UNIV{"universal_auth_manager\nalready authenticated?"}
+
+    PA_UNIV -->|"Yes — inject phone context"| PA_PREP["Enhance message:\n[Context: Authenticated user {name}, phone: {phone}]"]
+    PA_UNIV -->|"No — phone in message?"| PA_PHONE{"Phone number\ndetected?"}
+
+    PA_PHONE -->|"Yes"| PA_CUST_CHK["Check customer_master.json\nFind customer by mobile"]
+    PA_CUST_CHK -->|"Found"| PA_OTP_GEN["policy_otp_manager.generate_otp()\nOTP = 123456 (mock)\nSave to otp_storage.json\nTTL: 5 min"]
+    PA_OTP_GEN --> PA_OTP_WAIT["Return: OTP sent to {phone}\nWait for user OTP input"]
+    PA_OTP_WAIT --> PA_OTP_VER["policy_otp_manager.verify_otp()\nMark verified in otp_storage.json"]
+    PA_OTP_VER --> PA_UNIV_SET["universal_auth_manager.set_authenticated()\nShared with FSPR + KYC agents"]
+    PA_UNIV_SET --> PA_PREP
+
+    PA_PHONE -->|"No — general query"| PA_ROUTE
+
+    PA_PREP --> PA_ROUTE{"HDFCLifeChatbot\nClaude Sonnet 4.5\nIntent Classification"}
+
+    PA_ROUTE -->|"Personal query:\nmy policies / my premium /\nmy coverage / what do I have"| PA_CUST_TOOL["hdfc_customer_assistant(query, phone)\nLoad customer_master.json\nLoad policy_master.json\nReturn personal policy data"]
+
+    PA_ROUTE -->|"Product info:\nwhat is Click2Protect /\nfeatures / eligibility /\nbenefits"| PA_RAG["hdfc_rag_assistant(query)\nBedrock Knowledge Base\nID: 2OQGHHJD4L\nMax 5 results\nVector similarity search"]
+
+    PA_ROUTE -->|"Comparison:\ncompare X vs Y /\nwhich is better /\ndifference between"| PA_COMP["hdfc_comparison_assistant(query)\nOpenSearch Serverless\nCollection: hdfc-life-policies\nIndex: default-index\nMax 10 results"]
+
+    PA_CUST_TOOL --> PA_RESP["Format markdown response\nSend DONE_EVENT + citations\nRelease lock"]
+    PA_RAG --> PA_RESP
+    PA_COMP --> PA_RESP
+
+    subgraph PA_DATA["Data Sources"]
+        direction LR
+        CM["customer_master.json\nmock_data/"]
+        PM["policy_master.json\nmock_data/"]
+        OTP_F["otp_storage.json\nmock_data/"]
+        BKB["Bedrock KB\n9 policy JSON files"]
+        OSI["OpenSearch Index\ndefault-index"]
+    end
+
+    PA_CUST_TOOL -.-> CM & PM
+    PA_OTP_GEN -.-> OTP_F
+    PA_RAG -.-> BKB
+    PA_COMP -.-> OSI
+
+    style PA_CALL fill:#042f2e,color:#ccfbf1,stroke:#0f766e
+    style PA_ROUTE fill:#042f2e,color:#ccfbf1,stroke:#0f766e
+    style PA_CUST_TOOL fill:#0c1a2e,color:#dbeafe,stroke:#1d4ed8
+    style PA_RAG fill:#1a0a2e,color:#ede9fe,stroke:#7c3aed
+    style PA_COMP fill:#431407,color:#ffedd5,stroke:#c2410c
+    style PA_RESP fill:#1a1000,color:#fef3c7,stroke:#b45309
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 5 — FSPR AGENT DATA FLOW
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 5</div>
+  <div class="sec-title">FSPR Agent — Fund Switch &amp; Premium Redirection Data Flow</div>
+  <div class="sec-desc">What happens inside hdfc_fspr_assistant from call to response</div>
+
+  <div class="diagram-wrap">
+    <div class="mermaid">
+flowchart TD
+    FA_CALL["hdfc_fspr_assistant(query)\n@tool called by orchestrator"] --> FA_LOCK["Acquire session lock\nthreading.Lock(30s timeout)"]
+    FA_LOCK --> FA_INST["get_fspr_agent(session_id)\nGet/Create FSPRAgent instance"]
+    FA_INST --> FA_UNIV{"universal_auth_manager\nalready authenticated?"}
+
+    FA_UNIV -->|"Yes — sync OTP state\nskip new OTP"| FA_SYNC["Sync to local otp_manager\nSet verified=True for mobile\nProceed directly"]
+    FA_UNIV -->|"No"| FA_MOB["verify_mobile_number_tool(mobile)\nCheck customer_fund_holdings.json"]
+    FA_MOB -->|"Found"| FA_OTP_GEN["otp_manager.generate_otp()\nOTP = 123456 (mock)\nStore in otp_storage.json"]
+    FA_OTP_GEN --> FA_OTP_WAIT["Return: OTP sent to {mobile}"]
+    FA_OTP_WAIT --> FA_OTP_VER["verify_otp_tool(mobile, otp)\nMark verified\nUpdate universal_auth_manager"]
+    FA_OTP_VER --> FA_SYNC
+
+    FA_SYNC --> FA_ROUTE{"FSPRAgent\nClaude Sonnet 4.5\nIntent Classification"}
+
+    FA_ROUTE -->|"show my funds /\nfund holdings /\nportfolio"| FA_HOLD["get_customer_fund_holdings_tool(mobile)\nLoad customer_fund_holdings.json\nReturn: portfolio value,\nholdings[], NAV, allocation%"]
+
+    FA_ROUTE -->|"fund switch request"| FA_LIMITS["get_fund_switch_limits_tool(mobile)\nFree switches remaining\nSwitch charge after limit\nPolicy year"]
+    FA_LIMITS --> FA_VAL["validate_fund_switch_tool(\n  mobile, from_fund, to_fund, %)\n9 compliance checks"]
+
+    subgraph COMPLIANCE["✅ 9 Compliance Checks"]
+        direction TB
+        C1["1. Free switches remaining\n(warn if 0 — charge applies)"]
+        C2["2. Percentage range 1–100%"]
+        C3["3. Min switch % ≥ 5%"]
+        C4["4. Source fund exists + has balance"]
+        C5["5. Target fund exists in NAV data"]
+        C6["6. Total allocation = 100% before switch"]
+        C7["7. Total allocation = 100% after switch"]
+        C8["8. Remaining source ≥ 5% (or 0%)"]
+        C9["9. Equity/Debt max allocation limits"]
+    end
+
+    FA_VAL -->|"All pass"| FA_EXEC["execute_fund_switch_tool()\nUpdate holdings JSON\nRecalculate units\nDecrement free switch count"]
+    FA_VAL -->|"Any fail"| FA_ERR["Return specific error\nWhich check failed + why"]
+    FA_EXEC --> FA_OFFER["Offer premium redirection\nafter successful switch"]
+
+    FA_ROUTE -->|"premium redirection"| FA_PR["execute_premium_redirection_tool()\nUpdate future allocation %\nValidate sum = 100%\nSave to holdings JSON"]
+
+    FA_ROUTE -->|"NAV query /\nfund performance"| FA_NAV["get_nav_data_tool()\nLoad fund_nav_data.json\nReturn current NAV values\nFund category (Equity/Debt)"]
+
+    FA_ROUTE -->|"conditional switch\n(if NAV > X)"| FA_COND["Schedule conditional switch\nMonitor NAV threshold\nExecute when condition met"]
+
+    FA_HOLD --> FA_RESP["Format response\nSend DONE_EVENT\nRelease lock"]
+    FA_OFFER --> FA_RESP
+    FA_PR --> FA_RESP
+    FA_NAV --> FA_RESP
+    FA_COND --> FA_RESP
+    FA_ERR --> FA_RESP
+
+    FA_VAL -.-> COMPLIANCE
+
+    style FA_CALL fill:#0c1a2e,color:#dbeafe,stroke:#1d4ed8
+    style FA_ROUTE fill:#0c1a2e,color:#dbeafe,stroke:#1d4ed8
+    style FA_VAL fill:#450a0a,color:#fee2e2,stroke:#991b1b
+    style COMPLIANCE fill:#0a1f0a,color:#dcfce7,stroke:#15803d
+    style FA_EXEC fill:#042f2e,color:#ccfbf1,stroke:#0f766e
+    style FA_RESP fill:#1a1000,color:#fef3c7,stroke:#b45309
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 6 — KYC AGENT DATA FLOW
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 6</div>
+  <div class="sec-title">KYC Agent — Document Verification Data Flow</div>
+  <div class="sec-desc">What happens inside hdfc_kyc_assistant from call to response</div>
+
+  <div class="diagram-wrap">
+    <div class="mermaid">
+flowchart TD
+    KA_CALL["hdfc_kyc_assistant(query, image_data, filename)\n@tool called by orchestrator"] --> KA_INST["get_kyc_agent(session_id)\nGet/Create HDFCKYCAgent\n_sync_auth_state() on init"]
+    KA_INST --> KA_RESTORE["_load_documents_from_db()\nRestore uploaded docs from DynamoDB\nRestore validation status"]
+    KA_RESTORE --> KA_AUTH{"Authenticated\nvia universal_auth_manager?"}
+
+    KA_AUTH -->|"No"| KA_MOB["Ask for registered mobile\nGenerate OTP (123456 mock)\nVerify OTP\nSet universal_auth_manager"]
+    KA_MOB --> KA_READY
+    KA_AUTH -->|"Yes"| KA_READY{"Has image_data\nin request?"}
+
+    KA_READY -->|"Yes — document upload"| KA_S3["Upload to S3\nBucket: hdfc-kyc\nKey: uploads/{uuid}.{ext}"]
+    KA_S3 --> KA_TX["AWS Textract\ndetect_document_text()\nExtract all text from image"]
+    KA_TX --> KA_CLASSIFY["Classify document type\nAadhaar / Passport / DL / Voter ID / PAN\nDetect Hindi labels:\nनाम · पिता · पता · जन्म तिथि"]
+    KA_CLASSIFY --> KA_STORE["Store in DynamoDB:\ndocument_name, document_type,\nocr_text, s3_url\nAdd to in-memory documents{}"]
+
+    KA_READY -->|"No — text query"| KA_COUNT
+
+    KA_STORE --> KA_COUNT{"Documents\nuploaded ≥ 2?"}
+    KA_COUNT -->|"< 2"| KA_ASK["Ask for next document\nSuggest different type\n(Aadhaar + Passport, etc.)"]
+    KA_COUNT -->|"≥ 2"| KA_VAL
+
+    subgraph KA_VAL["🔍 6-Step Validation Pipeline"]
+        direction TB
+        V1["Step 1: Extract mandatory fields\nFull Name · Father's Name · Address\nDOB · Document Number\n(internally — not shown to user)"]
+        V2["Step 2: Mandatory field check\nAny MISSING → FAILED immediately"]
+        V3["Step 3: Document number format\nAadhaar: 12 digits\nPassport: A1234567\nDL: State-RTO-Year-Num"]
+        V4["Step 3.5: Type diversity check\nMust be 2 DIFFERENT types\nSame type → FAILED"]
+        V5["Step 3.6: Expiry date check\nDL + Passport must not be expired\nCompare vs today's date"]
+        V6["Step 4: Cross-document fuzzy match\nName (80% threshold + equal length)\nDOB exact match\nAddress fuzzy (MG Rd = MG Road)"]
+        V1 --> V2 --> V3 --> V4 --> V5 --> V6
+    end
+
+    KA_VAL --> KA_RESULT{"Validation\nResult"}
+    KA_RESULT -->|"PASSED"| KA_PASS["✅ KYC Complete\nStore PASSED in DynamoDB\nReturn success message"]
+    KA_RESULT -->|"FAILED"| KA_FAIL["❌ Specific error + action\nTrack attempt count (max 3)\nOffer: re-upload / manual input / escalate"]
+    KA_FAIL -->|"Attempt ≥ 3"| KA_ESC["Offer manual review\n24-48 hour processing"]
+
+    style KA_CALL fill:#431407,color:#ffedd5,stroke:#c2410c
+    style KA_VAL fill:#0c1a2e,color:#dbeafe,stroke:#1d4ed8
+    style KA_PASS fill:#042f2e,color:#ccfbf1,stroke:#0f766e
+    style KA_FAIL fill:#450a0a,color:#fee2e2,stroke:#991b1b
+    style KA_TX fill:#1a0a2e,color:#ede9fe,stroke:#7c3aed
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 7 — DEATH CLAIM AGENT DATA FLOW
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 7</div>
+  <div class="sec-title">Death Claim Agent — 17-Step End-to-End Data Flow</div>
+  <div class="sec-desc">What happens inside hdfc_death_claim_assistant from first message to claim submission</div>
+
+  <div class="diagram-wrap">
+    <div class="mermaid">
+flowchart TD
+    DC_CALL["hdfc_death_claim_assistant(query)\n@tool called by orchestrator"] --> DC_INST["get_death_claim_agent(session_id)\nGet/Create Strands Agent\nModel: apac.claude-sonnet-4-20250514-v1:0"]
+    DC_INST --> DC_RESTORE["Restore from DynamoDB:\n• Prior conversation messages\n• Uploaded docs (aadhaar, selfie, death_cert)\nInject synthetic context pair if docs exist"]
+    DC_RESTORE --> DC_INTENT{"Query\nIntent"}
+
+    DC_INTENT -->|"Greeting only"| DC_GREET["Introduce capabilities\nDo NOT start claim flow\nList: file / track / resume / branch"]
+    DC_INTENT -->|"Track claim"| DC_TRACK["track_claim(policy_number)\nRead CLAIM_SESSIONS (PostgreSQL)\nShow step-by-step progress + SR status"]
+    DC_INTENT -->|"Resume claim"| DC_RESUME["resume_claim(policy_number)\nDetect last completed step\nGuide to next action"]
+    DC_INTENT -->|"Find branch"| DC_BRANCH["find_nearest_branch(pin_code)\nLookup MOCK_BRANCH_DB\n6 cities: Delhi/Mumbai/Bangalore/\nChennai/Hyderabad/Guwahati"]
+    DC_INTENT -->|"Policy/Fund/KYC query"| DC_CROSS["Cross-agent routing:\nhdfc_policy_assistant\nhdfc_fspr_assistant\nhdfc_kyc_assistant"]
+    DC_INTENT -->|"File death claim"| DC_S1
+
+    subgraph CLAIM_STEPS["🔄 17-Step Claim Flow"]
+        direction TB
+
+        DC_S1["Step 1: Express condolences\nAsk for 10-digit mobile number\n(nominee's registered mobile)"]
+
+        DC_S1B["Step 1b: send_pre_claim_otp(mobile)\nValidate mobile in MOCK_POLICY_DB\n(must be registered nominee)\nSend OTP = 123456 (mock)\nStore in _PENDING_OTPS{} TTL 10min"]
+
+        DC_S1C["Step 1c: verify_pre_claim_otp(mobile, otp)\nVerify OTP within TTL\nAdd to PRE_AUTH_MOBILES{}\nAsk: Policy No + DOB + DOD"]
+
+        DC_S2["Step 2: validate_customer(\n  policy_number, dob, dod, mobile)\nCheck MOCK_POLICY_DB:\n• Policy exists?\n• DOB matches?\n• DOD matches?\n• Mobile = nominee phone?\nCreate Draft SR: SR-DTH-{timestamp}\nStore in CLAIM_SESSIONS (PostgreSQL)"]
+
+        DC_S3B["Step 3b: verify_photo_match(policy, aadhaar_s3, selfie_s3)\nCheck if nominee has kyc_photo\n→ No photo: SKIP (proceed directly)\n→ Has photo:\n  Ask for Aadhaar upload\n  Then ask for selfie upload\n  AWS Rekognition compare_faces()\n  ≥85% = PASS · 40-84% = WARN · <40% = FAIL\n  Store result in CLAIM_SESSIONS"]
+
+        DC_S49["Steps 4-9: run_pre_checks(policy_number)\nStep 4: Dedup + Fraud (IP/device tracking)\nStep 5: Beneficiary count (>1 → branch)\nStep 6: Claimant mobile vs nominee phone\nStep 7: Policy status = Active?\nStep 7b: Early claim? (≤3 yrs = higher scrutiny)\nStep 8: KYC status + photo match flag\nStep 9: Eligibility Engine → STP or NSTP"]
+
+        DC_S10A["Step 10a: fill_death_claim_form(\n  policy_number, nature_of_death, cause_of_death)\nNature: Natural/Accidental/Suicide/Homicide/Unknown\nCause: Cardiac Arrest/Road Accident/Cancer/etc.\nName + DOD auto-populated from policy"]
+
+        DC_S1011["Steps 10-11: process_death_certificate(policy_number)\nUpload → S3 hdfc-deathclaim\nBlur check (score threshold: 100)\nQR scan (smart_scan_logic)\nOCR via AWS Textract\nPath A (QR found): LLM verify + APISetu govt registry\nPath B (no QR): LLM classify + APISetu fallback\nCross-verify: cert name + DOD vs policy holder\nFuzzy name match + exact DOD match"]
+
+        DC_S1214["Steps 12-14: preview_and_submit_claim(policy_number, confirm)\nPreview: policy + payee + KYC + bank (NEFT)\nEdit: edit_payee_details() for bank/mobile/email\nConfirm: Draft SR → Active SR\nGenerate PDF → Upload to S3\n(hdfc-life/claim-forms/{SR_ID}.pdf)\nMulti-policy: auto-create SR for same nominee\nSend SMS + email notifications"]
+
+        DC_S1 --> DC_S1B --> DC_S1C --> DC_S2 --> DC_S3B --> DC_S49
+        DC_S49 -->|"STP"| DC_S10A --> DC_S1011 --> DC_S1214
+        DC_S49 -->|"NSTP"| DC_NSTP["Manual review\nSR created · Stop online\nTeam contacts within 3-5 days"]
+        DC_S49 -->|"Multiple beneficiaries"| DC_BRANCH2["Branch visit required\nSR closed · All nominees must attend"]
+    end
+
+    DC_S1 -.-> CLAIM_STEPS
+
+    style DC_CALL fill:#450a0a,color:#fee2e2,stroke:#991b1b
+    style DC_INTENT fill:#450a0a,color:#fee2e2,stroke:#991b1b
+    style CLAIM_STEPS fill:#0a0a0a,stroke:#991b1b,color:#fee2e2
+    style DC_S2 fill:#0c1a2e,color:#dbeafe,stroke:#1d4ed8
+    style DC_S3B fill:#431407,color:#ffedd5,stroke:#c2410c
+    style DC_S49 fill:#0a1f0a,color:#dcfce7,stroke:#15803d
+    style DC_S1011 fill:#1a0a2e,color:#ede9fe,stroke:#7c3aed
+    style DC_S1214 fill:#042f2e,color:#ccfbf1,stroke:#0f766e
+    style DC_NSTP fill:#431407,color:#ffedd5,stroke:#c2410c
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 8 — DOCUMENT UPLOAD FLOW
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 8</div>
+  <div class="sec-title">Document Upload — Auto-Detection &amp; Routing</div>
+  <div class="sec-desc">How POST /api/chat/upload decides which agent handles the file</div>
+
+  <div class="diagram-wrap">
+    <div class="mermaid">
+flowchart TD
+    UPL["POST /api/chat/upload\nfiles[] + session_id + document_type?"] --> UPL_AUTH["JWT Auth → extract username"]
+    UPL_AUTH --> UPL_ORCH["get_orchestrator(session_id)\nGet existing instance"]
+    UPL_ORCH --> UPL_DETECT{"Smart Override:\nAuto-detect document type"}
+
+    UPL_DETECT -->|"Active death claim session\n(is_active_death_claim_session)"| UPL_DC["document_type = death_claim"]
+    UPL_DETECT -->|"Last agent = hdfc_death_claim_assistant"| UPL_DC
+    UPL_DETECT -->|"Last agent = hdfc_kyc_assistant"| UPL_KYC["document_type = kyc"]
+    UPL_DETECT -->|"Last agent = hdfc_policy_assistant\nor hdfc_fspr_assistant"| UPL_KYC
+    UPL_DETECT -->|"No clear context\n→ keyword scoring on last 10 messages"| UPL_SCORE{"Score:\ndeath_claim_score\nvs kyc_score"}
+    UPL_SCORE -->|"death > kyc"| UPL_DC
+    UPL_SCORE -->|"kyc ≥ death"| UPL_KYC
+    UPL_DETECT -->|"Explicit document_type provided"| UPL_EXPLICIT["Use provided type"]
+
+    UPL_DC --> DC_S3["Upload to S3\nBucket: hdfc-deathclaim\nPrefix: hdfc-life/claim-details\nConvert WebP→JPEG for Rekognition"]
+    DC_S3 --> DC_CLASSIFY["_classify_and_route_upload(s3_url)\nOCR via Textract\nLLM classification"]
+    DC_CLASSIFY -->|"DEATH_CERTIFICATE"| DC_CERT["process_death_certificate(policy_number)\nBlur → QR → OCR → APISetu → Cross-verify"]
+    DC_CLASSIFY -->|"AADHAAR"| DC_AADH["Store s3_url in _pre_submitted_docs\nAsk for selfie next"]
+    DC_CLASSIFY -->|"SELFIE / UNKNOWN\n(aadhaar already stored)"| DC_SELF["verify_photo_match(\n  policy, aadhaar_s3, selfie_s3)\nAWS Rekognition compare_faces"]
+
+    UPL_KYC --> KYC_S3["Upload to S3\nBucket: hdfc-kyc"]
+    KYC_S3 --> KYC_TX["AWS Textract OCR"]
+    KYC_TX --> KYC_PROC["HDFCKYCAgent.chat(query, image_data)\nClassify → Store → Validate"]
+
+    DC_CERT --> UPL_RESP["Stream response → SSE → Frontend\nStore in DynamoDB\nInject into orchestrator message history"]
+    DC_AADH --> UPL_RESP
+    DC_SELF --> UPL_RESP
+    KYC_PROC --> UPL_RESP
+
+    style UPL fill:#1e1b4b,color:#e0e7ff,stroke:#4338ca
+    style UPL_DETECT fill:#0a1f0a,color:#dcfce7,stroke:#15803d
+    style UPL_DC fill:#450a0a,color:#fee2e2,stroke:#991b1b
+    style UPL_KYC fill:#431407,color:#ffedd5,stroke:#c2410c
+    style DC_CLASSIFY fill:#1a0a2e,color:#ede9fe,stroke:#7c3aed
+    style UPL_RESP fill:#1a1000,color:#fef3c7,stroke:#b45309
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 9 — AUTH & SESSION LIFECYCLE
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 9</div>
+  <div class="sec-title">Authentication &amp; Session Lifecycle</div>
+  <div class="sec-desc">JWT login, OTP verification, universal auth sharing, and session memory management</div>
+
+  <div class="diagram-wrap">
+    <div class="mermaid">
+flowchart LR
+    subgraph JWT_FLOW["🔑 JWT Auth Flow"]
+        direction TB
+        J1["POST /api/auth_token\nusername + password"] --> J2["Verify against fake_users_db"]
+        J2 -->|"Valid"| J3["Create access_token (30 min)\nCreate refresh_token (longer TTL)\nHS256 signed JWT"]
+        J3 --> J4["Return {access_token, refresh_token}"]
+        J4 --> J5["All subsequent requests:\nAuthorization: Bearer {token}"]
+        J5 --> J6["authorize_user_token()\nDecode JWT → extract username"]
+    end
+
+    subgraph OTP_FLOW["📱 OTP Auth Flow (Agent Level)"]
+        direction TB
+        O1["User provides 10-digit mobile"] --> O2{"universal_auth_manager\nalready authenticated?"}
+        O2 -->|"Yes — same mobile"| O3["Skip OTP entirely\nReuse existing auth state"]
+        O2 -->|"No"| O4["Generate OTP = 123456 (mock)\nStore with TTL:\nPolicy: 5 min\nFSPR: varies\nDeath Claim: 10 min"]
+        O4 --> O5["User provides 6-digit OTP"]
+        O5 --> O6["Verify OTP within TTL"]
+        O6 -->|"Valid"| O7["universal_auth_manager.set_authenticated(\n  session_id, mobile, customer_id,\n  customer_name, customer_email)"]
+        O7 --> O8["Auth shared across:\nPolicy Agent ✓\nFSPR Agent ✓\nKYC Agent ✓\n(Death Claim = separate nominee auth)"]
+    end
+
+    subgraph SESS_LIFE["🗂️ Session Lifecycle"]
+        direction TB
+        S1["First request with session_id"] --> S2["get_orchestrator(session_id, username)\nCreate HDFCLifeOrchestrator"]
+        S2 --> S3["Load DynamoDB history\nCreate 4 agent instances:\n• HDFCLifeChatbot\n• FSPRAgent\n• HDFCKYCAgent\n• Death Claim Strands Agent"]
+        S3 --> S4["Store in _orchestrator_instances{}\nsession_id → instance"]
+        S4 --> S5["Subsequent requests:\nReuse same instance\nConversation context preserved"]
+        S5 --> S6["Session ends:\nDELETE /api/session/{id}\nOR POST /api/reset\nclear_session(session_id)\nRemove from memory + DynamoDB"]
+    end
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 10 — AWS SERVICES MAP
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 10</div>
+  <div class="sec-title">AWS Services — Usage Map</div>
+  <div class="sec-desc">Every AWS service, which agent uses it, and what data flows through it</div>
+
+  <div class="diagram-wrap">
+    <div class="mermaid">
+graph TB
+    subgraph BEDROCK_GRP["🤖 Amazon Bedrock  (ap-south-1)"]
+        direction LR
+        B1["global.anthropic.claude-sonnet-4-5-20250929-v1:0\nUsed by: Orchestrator · Policy · FSPR · KYC agents\nMax tokens: 2000 · Temp: 0.5"]
+        B2["apac.anthropic.claude-sonnet-4-20250514-v1:0\nUsed by: Death Claim Agent only"]
+        B3["Knowledge Base: 2OQGHHJD4L\nUsed by: hdfc_rag_assistant\nMax 5 results · Vector similarity\n9 HDFC Life policy JSON files"]
+    end
+
+    subgraph OS_GRP["🔍 OpenSearch Serverless"]
+        direction LR
+        OS1["Endpoint: ttxb6845gzppslbmrl0k.ap-south-1.aoss.amazonaws.com\nCollection: hdfc-life-policies\nIndex: default-index\nUsed by: hdfc_comparison_assistant\nMax 10 results"]
+    end
+
+    subgraph S3_GRP["🪣 Amazon S3"]
+        direction LR
+        S3A["Bucket: hdfc-kyc\nKYC document uploads\nAadhaar · Passport · DL · Voter ID\nUsed by: KYC Agent"]
+        S3B["Bucket: hdfc-deathclaim\nPrefix: hdfc-life/claim-details\nDeath certs · Aadhaar · Selfies\nUsed by: Death Claim Agent"]
+        S3C["Bucket: hdfc-deathclaim\nPrefix: hdfc-life/claim-forms\nGenerated PDFs: {SR_ID}.pdf\nUsed by: submission tool"]
+        S3D["Bucket: hdfc-deathclaim\nPrefix: hdfc-life/kyc-photos\nNominee KYC photos\nUsed by: Rekognition source"]
+    end
+
+    subgraph TX_GRP["📝 AWS Textract"]
+        direction LR
+        TX1["detect_document_text API\nUsed by: KYC Agent\nExtract text from Aadhaar/Passport/DL/Voter ID"]
+        TX2["Used by: Death Claim Agent\nExtract text from death certificates\nExtract text from Aadhaar cards (for photo match)"]
+    end
+
+    subgraph RK_GRP["👁️ AWS Rekognition"]
+        direction LR
+        RK1["compare_faces API\nSource: Aadhaar card (S3)\nTarget: Nominee selfie (S3)\nSimilarityThreshold: 0 (get all matches)\nUsed by: verify_photo_match tool"]
+        RK2["Result thresholds:\n≥ 85% → PASS (identity verified)\n40–84% → WARN (flagged for review)\n< 40% → FAIL (face mismatch)"]
+    end
+
+    subgraph DDB_GRP["🗄️ Amazon DynamoDB"]
+        direction LR
+        DY1["Table: DYNAMO_DB_TABLE\nPK: username · SK: timestamp\nAll conversation turns stored"]
+        DY2["Item types:\nmessage_user · message_assistant\ncitation · kyc_document\nkyc_validation · death_claim_doc"]
+        DY3["Operations:\nQuery by username + session_id filter\nPaginated · Batch delete on clear"]
+    end
+
+    subgraph PG_GRP["🐘 PostgreSQL"]
+        direction LR
+        PG1["Death claim sessions\nCLAIM_SESSIONS (DB-backed dict)\nPolicy number → full session state\nStep results · Fraud flags · SR status"]
+    end
+
+    style BEDROCK_GRP fill:#0c1a2e,stroke:#1d4ed8,color:#dbeafe
+    style OS_GRP fill:#0a1f0a,stroke:#15803d,color:#dcfce7
+    style S3_GRP fill:#1a0a2e,stroke:#7c3aed,color:#ede9fe
+    style TX_GRP fill:#431407,stroke:#c2410c,color:#ffedd5
+    style RK_GRP fill:#450a0a,stroke:#991b1b,color:#fee2e2
+    style DDB_GRP fill:#042f2e,stroke:#0f766e,color:#ccfbf1
+    style PG_GRP fill:#1a1000,stroke:#b45309,color:#fef3c7
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 11 — AGENT STEP CARDS (visual summary)
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 11</div>
+  <div class="sec-title">Per-Agent Step Summary</div>
+  <div class="sec-desc">Quick-reference cards showing every step each agent executes when a request arrives</div>
+
+  <div class="agent-grid">
+
+    <!-- POLICY AGENT -->
+    <div class="agent-card">
+      <div class="agent-card-header" style="background:rgba(5,150,105,.12);border-color:#059669">
+        <div class="agent-icon" style="background:rgba(5,150,105,.2)">📋</div>
+        <div>
+          <h3>Policy Agent</h3>
+          <p>hdfc_policy_assistant · policy_agent/</p>
+        </div>
+      </div>
+      <div class="agent-card-body">
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(5,150,105,.2);color:#6ee7b7">1</div>
+          <div class="step-content">
+            <h4>Session Init</h4>
+            <p>Get/Create HDFCLifeChatbot per session_id. Restore auth state from universal_auth_manager.</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(5,150,105,.2);color:#6ee7b7">2</div>
+          <div class="step-content">
+            <h4>Auth Check</h4>
+            <p>If not authenticated and phone detected → generate OTP (123456) → verify → set universal_auth_manager.</p>
+            <div class="tags">
+              <span class="tag" style="color:#6ee7b7;border-color:#059669;background:rgba(5,150,105,.1)">otp_storage.json</span>
+              <span class="tag" style="color:#6ee7b7;border-color:#059669;background:rgba(5,150,105,.1)">customer_master.json</span>
+            </div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(5,150,105,.2);color:#6ee7b7">3</div>
+          <div class="step-content">
+            <h4>Intent → Tool</h4>
+            <p><b>Personal query</b> → hdfc_customer_assistant (customer_master + policy_master JSON)<br>
+               <b>Product info</b> → hdfc_rag_assistant (Bedrock KB, max 5 results)<br>
+               <b>Comparison</b> → hdfc_comparison_assistant (OpenSearch, max 10 results)</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(5,150,105,.2);color:#6ee7b7">4</div>
+          <div class="step-content">
+            <h4>Stream + Return</h4>
+            <p>Tokens stream via callback → asyncio.Queue → SSE. Send DONE_EVENT with citations.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FSPR AGENT -->
+    <div class="agent-card">
+      <div class="agent-card-header" style="background:rgba(29,78,216,.12);border-color:#1d4ed8">
+        <div class="agent-icon" style="background:rgba(29,78,216,.2)">💹</div>
+        <div>
+          <h3>FSPR Agent</h3>
+          <p>hdfc_fspr_assistant · FSPR_agent/</p>
+        </div>
+      </div>
+      <div class="agent-card-body">
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(29,78,216,.2);color:#93c5fd">1</div>
+          <div class="step-content">
+            <h4>Lock + Session</h4>
+            <p>Acquire threading.Lock (30s timeout). Get/Create FSPRAgent. Sync auth from universal_auth_manager.</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(29,78,216,.2);color:#93c5fd">2</div>
+          <div class="step-content">
+            <h4>Auth Check</h4>
+            <p>If already authenticated → skip OTP. Else: verify_mobile_number_tool → generate OTP → verify_otp_tool → update universal_auth_manager.</p>
+            <div class="tags">
+              <span class="tag" style="color:#93c5fd;border-color:#1d4ed8;background:rgba(29,78,216,.1)">customer_fund_holdings.json</span>
+            </div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(29,78,216,.2);color:#93c5fd">3</div>
+          <div class="step-content">
+            <h4>Intent → Tool</h4>
+            <p><b>Holdings</b> → get_customer_fund_holdings_tool<br>
+               <b>Switch</b> → get_limits → validate (9 checks) → execute → update count<br>
+               <b>Redirect</b> → execute_premium_redirection_tool<br>
+               <b>NAV</b> → get_nav_data_tool (fund_nav_data.json)</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(29,78,216,.2);color:#93c5fd">4</div>
+          <div class="step-content">
+            <h4>Post-Switch Offer</h4>
+            <p>After successful fund switch, automatically offer premium redirection. Release lock.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KYC AGENT -->
+    <div class="agent-card">
+      <div class="agent-card-header" style="background:rgba(217,119,6,.12);border-color:#d97706">
+        <div class="agent-icon" style="background:rgba(217,119,6,.2)">🪪</div>
+        <div>
+          <h3>KYC Agent</h3>
+          <p>hdfc_kyc_assistant · kyc_agent/</p>
+        </div>
+      </div>
+      <div class="agent-card-body">
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(217,119,6,.2);color:#fcd34d">1</div>
+          <div class="step-content">
+            <h4>Session + Restore</h4>
+            <p>Get/Create HDFCKYCAgent. _sync_auth_state(). _load_documents_from_db() — restore prior uploads + validation status.</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(217,119,6,.2);color:#fcd34d">2</div>
+          <div class="step-content">
+            <h4>Auth Check</h4>
+            <p>If not authenticated → ask mobile → OTP → verify → set universal_auth_manager.</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(217,119,6,.2);color:#fcd34d">3</div>
+          <div class="step-content">
+            <h4>Document Upload</h4>
+            <p>Upload to S3 (hdfc-kyc). AWS Textract OCR. Classify type. Store in DynamoDB + memory. Support Hindi labels (नाम/पिता/पता).</p>
+            <div class="tags">
+              <span class="tag" style="color:#fcd34d;border-color:#d97706;background:rgba(217,119,6,.1)">Textract</span>
+              <span class="tag" style="color:#fcd34d;border-color:#d97706;background:rgba(217,119,6,.1)">S3: hdfc-kyc</span>
+              <span class="tag" style="color:#fcd34d;border-color:#d97706;background:rgba(217,119,6,.1)">DynamoDB</span>
+            </div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(217,119,6,.2);color:#fcd34d">4</div>
+          <div class="step-content">
+            <h4>6-Step Validation</h4>
+            <p>Mandatory fields → format check → type diversity → expiry → cross-doc fuzzy match (80%). Max 3 attempts before escalation.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DEATH CLAIM AGENT -->
+    <div class="agent-card">
+      <div class="agent-card-header" style="background:rgba(220,38,38,.12);border-color:#dc2626">
+        <div class="agent-icon" style="background:rgba(220,38,38,.2)">🏥</div>
+        <div>
+          <h3>Death Claim Agent</h3>
+          <p>hdfc_death_claim_assistant · deathclaim_full_flow/</p>
+        </div>
+      </div>
+      <div class="agent-card-body">
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(220,38,38,.2);color:#fca5a5">1</div>
+          <div class="step-content">
+            <h4>Session + Restore</h4>
+            <p>Get/Create Strands Agent (apac Claude). Load DynamoDB history. Restore uploaded docs. Inject synthetic context pair.</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(220,38,38,.2);color:#fca5a5">2</div>
+          <div class="step-content">
+            <h4>Separate Nominee Auth</h4>
+            <p>send_pre_claim_otp(mobile) → validate nominee in MOCK_POLICY_DB → verify_pre_claim_otp → PRE_AUTH_MOBILES. Independent from customer auth.</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(220,38,38,.2);color:#fca5a5">3</div>
+          <div class="step-content">
+            <h4>Steps 2–9</h4>
+            <p>validate_customer → create Draft SR → verify_photo_match (Rekognition) → run_pre_checks (fraud + eligibility → STP/NSTP).</p>
+            <div class="tags">
+              <span class="tag" style="color:#fca5a5;border-color:#dc2626;background:rgba(220,38,38,.1)">Rekognition</span>
+              <span class="tag" style="color:#fca5a5;border-color:#dc2626;background:rgba(220,38,38,.1)">PostgreSQL</span>
+            </div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num" style="background:rgba(220,38,38,.2);color:#fca5a5">4</div>
+          <div class="step-content">
+            <h4>Steps 10–14</h4>
+            <p>fill_death_claim_form → process_death_certificate (Textract + APISetu + cross-verify) → preview_and_submit_claim → generate PDF → S3 → Active SR.</p>
+            <div class="tags">
+              <span class="tag" style="color:#fca5a5;border-color:#dc2626;background:rgba(220,38,38,.1)">Textract</span>
+              <span class="tag" style="color:#fca5a5;border-color:#dc2626;background:rgba(220,38,38,.1)">S3: hdfc-deathclaim</span>
+              <span class="tag" style="color:#fca5a5;border-color:#dc2626;background:rgba(220,38,38,.1)">APISetu</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /agent-grid -->
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 12 — DEATH CERT VERIFICATION PIPELINE
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 12</div>
+  <div class="sec-title">Death Certificate Verification Pipeline</div>
+  <div class="sec-desc">Detailed sub-flow inside process_death_certificate — two paths based on QR presence</div>
+
+  <div class="diagram-wrap">
+    <div class="mermaid">
+flowchart TD
+    DC_IN["process_death_certificate(policy_number, s3_url)"] --> DC_S3["Download from S3\nconvert_image_to_base64(bucket, key)"]
+    DC_S3 --> DC_BLUR["check_image_blur()\nBlur score threshold: 100\nReject if too blurry → ask re-upload"]
+    DC_BLUR --> DC_QR["smart_scan_logic()\nQR code detection\nPython QR libraries"]
+
+    DC_QR -->|"QR found"| PATH_A
+    DC_QR -->|"No QR"| PATH_B
+
+    subgraph PATH_A["Path A — QR Present"]
+        direction TB
+        A1["verify_document_type_with_llm(\n  extracted_text, image_base64, qr_data)\nLLM validates QR data vs OCR text\nCheck: VERIFICATION SUCCESSFUL"]
+        A2["verify_with_apisetu(extracted_text)\nLookup MOCK_APISETU_DB\nMatch by registration number\nor certificate number"]
+        A3{"Both QR + APISetu\npassed?"}
+        A4["_cross_verify_cert_with_policy(\n  cert_name, cert_dod, policy_number)\nFuzzy name match (token subset)\nExact DOD match"]
+        A1 --> A2 --> A3
+        A3 -->|"Yes"| A4
+        A3 -->|"No"| A_FAIL["❌ Verification Failed\nRed flag raised\nAsk re-upload"]
+        A4 -->|"Match"| A_PASS["✅ Death Certificate Verified\nUpdate CLAIM_SESSIONS\ndeath_cert_verified = True"]
+        A4 -->|"Mismatch"| A_CROSS["❌ Cross-verification Failed\nName or DOD mismatch\nBranch visit required"]
+    end
+
+    subgraph PATH_B["Path B — No QR"]
+        direction TB
+        B1["verify_document_type_with_llm_no_qr(\n  extracted_text, image_base64)\nLLM classifies: is this a death certificate?"]
+        B2{"Is death\ncertificate?"}
+        B3["verify_with_apisetu(extracted_text)\nAPISetu fallback lookup"]
+        B4["_cross_verify_cert_with_policy()\nSame cross-check as Path A"]
+        B1 --> B2
+        B2 -->|"No"| B_FAIL["❌ Not a valid death certificate\nRed flag raised"]
+        B2 -->|"Yes"| B3
+        B3 -->|"Found"| B4
+        B3 -->|"Not found"| B_FAIL2["❌ APISetu: No record found\nRed flag raised"]
+        B4 -->|"Match"| B_PASS["✅ Verified via APISetu\nUpdate CLAIM_SESSIONS"]
+        B4 -->|"Mismatch"| B_CROSS["❌ Cross-verification Failed"]
+    end
+
+    style DC_IN fill:#450a0a,color:#fee2e2,stroke:#991b1b
+    style PATH_A fill:#0c1a2e,stroke:#1d4ed8,color:#dbeafe
+    style PATH_B fill:#1a0a2e,stroke:#7c3aed,color:#ede9fe
+    style A_PASS fill:#042f2e,color:#ccfbf1,stroke:#0f766e
+    style B_PASS fill:#042f2e,color:#ccfbf1,stroke:#0f766e
+    style A_FAIL fill:#450a0a,color:#fee2e2,stroke:#991b1b
+    style B_FAIL fill:#450a0a,color:#fee2e2,stroke:#991b1b
+    style A_CROSS fill:#431407,color:#ffedd5,stroke:#c2410c
+    style B_CROSS fill:#431407,color:#ffedd5,stroke:#c2410c
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 13 — ELIGIBILITY ENGINE
+═══════════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-label"><span></span>Section 13</div>
+  <div class="sec-title">Death Claim Eligibility Engine (Step 9)</div>
+  <div class="sec-desc">How STP vs NSTP routing is decided — rules evaluated in order</div>
+
+  <div class="diagram-wrap">
+    <div class="mermaid">
+flowchart TD
+    ELG_IN["run_eligibility_engine(\n  policy, otp_verified, photo_matched, docs_verified)"] --> R1{"Rule 1:\nProduct = Annuity\nor Pension?"}
+    R1 -->|"Yes"| STP1["✅ STP — Rule 1\nAnnuity/Pension product\nDeath cert already on file\nSkip cert upload step"]
+    R1 -->|"No"| R2{"Rule 2:\nSum Assured ≤ ₹10L\nAND OTP verified\nAND photo matched?"}
+    R2 -->|"Yes"| STP2["✅ STP — Rule 2\nLow SA + verified identity\nAuto processing"]
+    R2 -->|"No"| R3{"Rule 3:\nEarly claim?\n(≤ 3 years premium paid)"}
+    R3 -->|"Yes"| NSTP1["⚠️ NSTP — Early Claim\nHigher scrutiny\nManual review required"]
+    R3 -->|"No"| R4{"Rule 4:\nKYC Active\nAND photo matched?"}
+    R4 -->|"Yes"| STP3["✅ STP — Rule 3\nKYC verified + photo match\nStandard auto processing"]
+    R4 -->|"No"| NSTP2["⚠️ NSTP — KYC/Photo Issue\nManual review required"]
+
+    STP1 --> STP_OUT["STP Queue:\nAuto processing\n24-48 hours\nContinue to death claim form"]
+    STP2 --> STP_OUT
+    STP3 --> STP_OUT
+    NSTP1 --> NSTP_OUT["NSTP Queue:\nManual review\n3-5 business days\nTeam contacts nominee\nOnline flow stops here"]
+    NSTP2 --> NSTP_OUT
+
+    style ELG_IN fill:#0a1f0a,color:#dcfce7,stroke:#15803d
+    style STP1 fill:#042f2e,color:#ccfbf1,stroke:#0f766e
+    style STP2 fill:#042f2e,color:#ccfbf1,stroke:#0f766e
+    style STP3 fill:#042f2e,color:#ccfbf1,stroke:#0f766e
+    style NSTP1 fill:#431407,color:#ffedd5,stroke:#c2410c
+    style NSTP2 fill:#431407,color:#ffedd5,stroke:#c2410c
+    style STP_OUT fill:#042f2e,color:#ccfbf1,stroke:#0f766e
+    style NSTP_OUT fill:#431407,color:#ffedd5,stroke:#c2410c
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     FOOTER + MERMAID INIT
+═══════════════════════════════════════════════════════════ -->
+<div style="background:#0d1117;border-top:1px solid #1e2d3d;padding:24px 40px;display:flex;align-items:center;justify-content:space-between;flex-wrap:gap;gap:16px;">
+  <div>
+    <div style="font-size:13px;font-weight:700;color:#f1f5f9;">HDFC Life AI Chatbot — Architecture &amp; Data Flow</div>
+    <div style="font-size:11px;color:#64748b;margin-top:4px;">13 sections · 4 agents · AWS Bedrock · Strands SDK · FastAPI · DynamoDB · S3 · Rekognition · Textract · OpenSearch</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <span style="font-size:10px;color:#64748b;padding:3px 10px;border:1px solid #1e2d3d;border-radius:20px;">Region: ap-south-1</span>
+    <span style="font-size:10px;color:#64748b;padding:3px 10px;border:1px solid #1e2d3d;border-radius:20px;">Model: Claude Sonnet 4.5</span>
+    <span style="font-size:10px;color:#64748b;padding:3px 10px;border:1px solid #1e2d3d;border-radius:20px;">Pattern: Agent-as-Tools</span>
+  </div>
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'default',
+    themeVariables: {
+      primaryColor: '#1e40af',
+      primaryTextColor: '#ffffff',
+      primaryBorderColor: '#1d4ed8',
+      lineColor: '#475569',
+      secondaryColor: '#065f46',
+      tertiaryColor: '#4c1d95',
+      background: '#ffffff',
+      mainBkg: '#eff6ff',
+      nodeBorder: '#1d4ed8',
+      clusterBkg: '#f8fafc',
+      clusterBorder: '#cbd5e1',
+      titleColor: '#1e3a8a',
+      edgeLabelBackground: '#f1f5f9',
+      fontSize: '13px',
+      fontFamily: 'Segoe UI, system-ui, sans-serif'
+    },
+    flowchart: {
+      curve: 'basis',
+      padding: 20,
+      nodeSpacing: 50,
+      rankSpacing: 60
+    },
+    sequence: {
+      actorMargin: 60,
+      messageMargin: 30,
+      mirrorActors: false,
+      bottomMarginAdj: 10
+    }
+  });
+</script>
+</body>
+</html>
